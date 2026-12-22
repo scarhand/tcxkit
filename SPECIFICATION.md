@@ -228,13 +228,13 @@ record.sensor_state, record.cadence_sensor
 record.raw_message
 ```
 
-Method names match `FitKit::Activity` wherever the meaning matches; methods for what TCX never states return `nil`: a session's averages, ascent and descent, elapsed time (a TCX lap has a single `TotalTimeSeconds`), `sub_sport`, and a record's `grade` and `temperature`. Every value is reported in SI units and as the file states it; nothing is computed from positions or timestamps. Values are read by schema path, so an unknown element at the same path is never used, and an invalid value is `nil`.
+Method names match `FitKit::Activity` wherever the meaning matches; methods for what TCX never states return `nil`: a session's averages, ascent and descent, elapsed time (a TCX lap has a single `TotalTimeSeconds`), `sub_sport`, and a record's `grade` and `temperature`. Every value is reported in SI units and as the file states it; nothing is computed from positions or timestamps. Values are read by schema path, so an unknown element at the same path is never used, and an invalid value is `nil`. When a file repeats an element, the first valid value is used, or `nil` when none is valid; `message[...]` and `message.field(...)` keep returning the first field, valid or not, and `message.fields` keeps them all.
 
 Courses are not activities: their laps and trackpoints are not in `laps` or `records` (they stay in `messages`).
 
 `activity.sport` is the TCX `Sport_t` value. Mapping it to an application's sports is the caller's job.
 
-**Cadence** (decision 4). Garmin writes cycling cadence in `Cadence` and running cadence in the Activity Extension (`TPX RunCadence`, `LX AvgRunCadence`). `cadence`, `avg_cadence` and `max_cadence` report whichever is stated, as fitkit's `cadence` does for both sports; the running-specific methods stay available. The `Cadence` element counts only when its value is valid: an out-of-range `Cadence` (`255`) falls back to the running cadence, as gpxkit's sources do, and the invalid field stays on the message with its reason.
+**Cadence** (decision 4). Garmin writes cycling cadence in `Cadence` and running cadence in the Activity Extension (`TPX RunCadence`, `LX AvgRunCadence`). `cadence`, `avg_cadence` and `max_cadence` report whichever is stated, as fitkit's `cadence` does for both sports; the running-specific methods stay available. The `Cadence` element counts only when its value is valid: when no `Cadence` is valid (an out-of-range `255`), the running cadence is used, as gpxkit's sources do, and the invalid field stays on the message with its reason.
 
 **Repeated lap boundary points** (decision 5). Garmin repeats the trackpoint at a lap boundary as the last point of one lap and the first of the next. `activity.records` and `session.records` leave out a lap's first trackpoint when it exactly repeats the last trackpoint of the lap before it in the same session: the same time and the same fields (namespace, path and text, as written, in order). `lap.records` and the messages keep every one. Nothing else is left out: identical trackpoints inside one lap, in different sessions or with any different value are all kept.
 

@@ -153,8 +153,10 @@ module TcxKit
 
       private
 
+      # The value of the first valid field at path: an element can be
+      # repeated, and an invalid one doesn't hide a valid one after it.
       def value(path)
-        @raw_message.fields.each { |field| return field.value if field.path == path && field.known? }
+        @raw_message.fields.each { |field| return field.value if field.path == path && field.known? && field.valid? }
         nil
       end
     end
