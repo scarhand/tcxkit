@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The `Activity` view uses the first valid value when a file repeats an element. An invalid first one gave `nil` even when a valid one followed (#8). `message[...]` and `message.field(...)` still return the first field, valid or not.
+
 ## 0.1.1
 
 Fixes from an external review.

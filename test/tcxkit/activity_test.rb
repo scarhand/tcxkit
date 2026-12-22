@@ -196,6 +196,42 @@ class ActivityTest < Minitest::Test
     assert_equal 80, record.cadence
   end
 
+  # An element the file repeats: the view uses the first valid value (#8).
+  def test_a_repeated_lap_element_uses_the_first_valid_value
+    { %w[bad 30] => 30.0, %w[20 30] => 20.0, %w[30 bad] => 30.0, %w[bad worse] => nil }.each do |texts, expected|
+      repeated = texts.map { |text| "<DistanceMeters>#{text}</DistanceMeters>" }.join
+      xml = Documents.tcx(%(<Activities><Activity Sport="Running"><Id>2026-01-01T08:00:00Z</Id>
+        #{lap('2026-01-01T08:00:00Z').sub('<DistanceMeters>100</DistanceMeters>', repeated)}</Activity></Activities>))
+      activity = read(xml)
+      message = activity.laps.first.raw_message
+
+      assert_equal [expected, expected], [activity.laps.first.total_distance, activity.total_distance], texts.inspect
+      assert_equal texts, message.fields_named(:distance_meters).map(&:text)
+      assert_equal [message.fields_named(:distance_meters).first.value] * 2,
+                   [message[:distance_meters], message.field(:distance_meters).value], texts.inspect
+    end
+  end
+
+  def test_a_repeated_trackpoint_element_uses_the_first_valid_value
+    { %w[0 140] => 140, %w[130 140] => 130, %w[0 300] => nil }.each do |texts, expected|
+      repeated = texts.map { |text| "<HeartRateBpm><Value>#{text}</Value></HeartRateBpm>" }.join
+      record = read(Documents.trackpoint("<Time>2026-01-01T08:00:00Z</Time>#{repeated}")).records.first
+
+      assert_equal [expected], [record.heart_rate], texts.inspect
+      assert_equal texts, record.raw_message.fields_named(:heart_rate_bpm).map(&:text)
+    end
+  end
+
+  def test_a_repeated_cadence_falls_back_only_when_none_is_valid
+    { %w[255 90] => 90, %w[255 999] => 80 }.each do |texts, expected|
+      record = read(Documents.trackpoint(%(<Time>2026-01-01T08:00:00Z</Time>#{texts.map { |text| "<Cadence>#{text}</Cadence>" }.join}
+        <Extensions><TPX xmlns="#{TcxKit::ACTIVITY_EXTENSION_NAMESPACE}"><RunCadence>80</RunCadence></TPX></Extensions>))).records.first
+
+      assert_equal expected, record.cadence, texts.inspect
+      assert_equal 80, record.run_cadence
+    end
+  end
+
   def test_multisport_sessions_and_transitions
     xml = Documents.tcx(%(<Activities><MultiSportSession><Id>2026-01-01T08:00:00Z</Id>
       <FirstSport><Activity Sport="Running"><Id>2026-01-01T08:00:00Z</Id>#{lap('2026-01-01T08:00:00Z', points: point('2026-01-01T08:00:00Z'))}</Activity></FirstSport>
